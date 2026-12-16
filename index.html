@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stock Indices Dashboard</title>
+<link rel="stylesheet" href="style.css">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+</head>
+<body>
+<header>
+  <h1>📈 Stock Indices Dashboard</h1>
+  <p class="sub">Major world stock indices · updated every morning and night from the Yahoo Finance chart API</p>
+</header>
+<main>
+  <section id="cards" class="cards"></section>
+
+  <nav class="tabs" id="tabs">
+    <button data-tab="overview" class="active">Overview</button>
+    <button data-tab="history">History</button>
+    <button data-tab="changes">Changes</button>
+  </nav>
+
+  <section id="overview" class="tab active">
+    <h2>Latest values and daily change</h2>
+    <div class="table-wrap"><table id="overview-table">
+      <thead><tr><th>Index</th><th>Region</th><th>Close</th><th>Previous</th><th>Change</th><th>Change %</th><th>As of</th></tr></thead>
+      <tbody></tbody>
+    </table></div>
+  </section>
+
+  <section id="history" class="tab">
+    <h2>Historical performance</h2>
+    <div class="controls">
+      <label>Indices
+        <select id="hist-index" multiple size="8"></select>
+      </label>
+      <label>Time range
+        <select id="hist-range">
+          <option value="30">1 month</option>
+          <option value="183">6 months</option>
+          <option value="ytd">Year to date</option>
+          <option value="1825" selected>5 years</option>
+          <option value="max">Max</option>
+        </select>
+      </label>
+    </div>
+    <div class="chart-box"><canvas id="history-chart"></canvas></div>
+  </section>
+
+  <section id="changes" class="tab">
+    <h2>Change over time</h2>
+    <div class="controls">
+      <label>Compare latest close with
+        <select id="lookback">
+          <option value="1">Previous trading day (1D)</option>
+          <option value="7">One week ago (1W)</option>
+          <option value="30">One month ago (1M)</option>
+          <option value="ytd">Year to date</option>
+          <option value="365">One year ago (1Y)</option>
+        </select>
+      </label>
+    </div>
+    <div class="table-wrap"><table id="changes-table">
+      <thead><tr><th>Index</th><th>Region</th><th>Close</th><th>Base</th><th>Change %</th></tr></thead>
+      <tbody></tbody>
+    </table></div>
+    <div class="chart-box"><canvas id="changes-chart"></canvas></div>
+    <h2>Biggest daily moves (last 30 days)</h2>
+    <div class="table-wrap"><table id="moves-table">
+      <thead><tr><th>Date</th><th>Index</th><th>Close</th><th>Daily %</th></tr></thead>
+      <tbody></tbody>
+    </table></div>
+  </section>
+</main>
+<footer>Data through <span id="last-date"></span> · <a href="https://github.com/krameshuno/stock-indices-dashboard">GitHub repo</a></footer>
+<script src="app.js"></script>
+</body>
+</html>
