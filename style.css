@@ -135,3 +135,6 @@ footer {
 }
 
 footer a { color: var(--accent); }
+
+.live { margin: 6px 0 0; color: var(--muted); font-size: 0.85rem; }
+.live.on::before { content: "●"; color: var(--up); margin-right: 6px; }

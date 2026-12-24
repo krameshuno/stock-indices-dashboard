@@ -10,7 +10,8 @@
 <body>
 <header>
   <h1>📈 Stock Indices Dashboard</h1>
-  <p class="sub">Major world stock indices · updated every morning and night from the Yahoo Finance chart API</p>
+  <p class="sub">Major world stock indices · daily history from the Yahoo Finance chart API</p>
+  <p class="live" id="live-status" role="status" hidden></p>
 </header>
 <main>
   <section id="cards" class="cards"></section>
@@ -24,7 +25,7 @@
   <section id="overview" class="tab active">
     <h2>Latest values and daily change</h2>
     <div class="table-wrap"><table id="overview-table">
-      <thead><tr><th>Index</th><th>Region</th><th>Close</th><th>Previous</th><th>Change</th><th>Change %</th><th>As of</th></tr></thead>
+      <thead><tr><th>Index</th><th>Region</th><th>Latest</th><th>Previous close</th><th>Change</th><th>Change %</th><th>As of</th></tr></thead>
       <tbody></tbody>
     </table></div>
   </section>
@@ -74,6 +75,7 @@
   </section>
 </main>
 <footer>Data through <span id="last-date"></span> · <a href="https://github.com/krameshuno/stock-indices-dashboard">GitHub repo</a></footer>
+<script src="config.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

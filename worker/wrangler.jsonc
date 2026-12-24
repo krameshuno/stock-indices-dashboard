@@ -1,0 +1,17 @@
+{
+  "$schema": "https://unpkg.com/wrangler/config-schema.json",
+  "name": "stock-indices-live",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-01",
+  // Times are UTC. Cloudflare counts Sunday as 1, so use day names.
+  "triggers": {
+    "crons": [
+      "* 13-21 * * MON-FRI",    // every minute around US market hours
+      "*/5 0-12 * * MON-FRI"    // every 5 minutes for Asia and Europe
+    ]
+  },
+  // These schedules save 540 + 156 = 696 times a day. The free plan allows 1,000.
+  "kv_namespaces": [
+    { "binding": "QUOTES", "id": "REPLACE_WITH_KV_NAMESPACE_ID" }
+  ]
+}

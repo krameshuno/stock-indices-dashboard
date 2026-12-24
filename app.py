@@ -37,7 +37,7 @@ def close_before(g: pd.DataFrame, when) -> float:
 
 def main() -> None:
     st.title("Stock Indices Dashboard")
-    st.caption("Major world stock indices, updated every morning and night from the Yahoo Finance chart API.")
+    st.caption("Major world stock indices, with daily history from the Yahoo Finance chart API.")
     try:
         data = load_data()
     except FileNotFoundError:

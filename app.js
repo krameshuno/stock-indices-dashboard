@@ -33,25 +33,46 @@
 
   const symbols = Object.keys(groups).sort();
   const latest = symbols.map(s => groups[s][groups[s].length - 1]);
-  const lastDate = latest.map(r => r.date).sort().pop();
+  let lastDate = latest.map(r => r.date).sort().pop();
   document.getElementById("last-date").textContent = lastDate;
 
-  // ---------- Cards ----------
-  const cards = document.getElementById("cards");
-  symbols.forEach((s, i) => {
+  // Live quotes by symbol, filled in by the live price loop at the end.
+  const live = {};
+
+  // The previous close to compare with: the live feed's own, or the row before the latest.
+  function previousClose(s) {
     const g = groups[s];
     const last = g[g.length - 1];
-    const prev = g.length > 1 ? g[g.length - 2] : last;
-    const pct = prev.close ? 100 * (last.close - prev.close) / prev.close : 0;
-    const cls = pct >= 0 ? "up" : "down";
-    const card = document.createElement("div");
-    card.className = "card";
-    card.innerHTML = `<div class="name">${last.name}</div>
-      <div class="value">${fmt(last.close)}</div>
-      <div class="delta ${cls}">${pct >= 0 ? "▲" : "▼"} ${fmt(Math.abs(pct))}%</div>
-      <div class="meta">${last.region} · ${last.date}</div>`;
-    cards.appendChild(card);
-  });
+    if (live[s] && live[s].date === last.date) return live[s].previousClose;
+    return g.length > 1 ? g[g.length - 2].close : last.close;
+  }
+
+  function asOf(s, date) {
+    if (!live[s] || live[s].date !== date) return date;
+    return new Date(live[s].time).toLocaleString("en-US",
+      { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+  }
+
+  // ---------- Cards ----------
+  function renderCards() {
+    const cards = document.getElementById("cards");
+    cards.innerHTML = "";
+    symbols.forEach(s => {
+      const g = groups[s];
+      const last = g[g.length - 1];
+      const prev = previousClose(s);
+      const pct = prev ? 100 * (last.close - prev) / prev : 0;
+      const cls = pct >= 0 ? "up" : "down";
+      const card = document.createElement("div");
+      card.className = "card";
+      card.innerHTML = `<div class="name">${last.name}</div>
+        <div class="value">${fmt(last.close)}</div>
+        <div class="delta ${cls}">${pct >= 0 ? "▲" : "▼"} ${fmt(Math.abs(pct))}%</div>
+        <div class="meta">${last.region} · ${asOf(s, last.date)}</div>`;
+      cards.appendChild(card);
+    });
+  }
+  renderCards();
 
   // ---------- Tabs ----------
   document.querySelectorAll("#tabs button").forEach(btn => {
@@ -64,21 +85,23 @@
   });
 
   // ---------- Overview table ----------
-  const overviewBody = document.querySelector("#overview-table tbody");
-  symbols.forEach(s => {
-    const g = groups[s];
-    const last = g[g.length - 1];
-    const prev = g.length > 1 ? g[g.length - 2] : last;
-    const chg = last.close - prev.close;
-    const pct = prev.close ? 100 * chg / prev.close : 0;
-    const cls = pct >= 0 ? "up" : "down";
-    overviewBody.innerHTML += `<tr>
-      <td>${last.name}</td><td>${last.region}</td>
-      <td>${fmt(last.close)}</td><td>${fmt(prev.close)}</td>
-      <td class="${cls}">${chg >= 0 ? "+" : ""}${fmt(chg)}</td>
-      <td class="${cls}">${pct >= 0 ? "+" : ""}${fmt(pct)}%</td>
-      <td>${last.date}</td></tr>`;
-  });
+  function renderOverview() {
+    document.querySelector("#overview-table tbody").innerHTML = symbols.map(s => {
+      const g = groups[s];
+      const last = g[g.length - 1];
+      const prev = previousClose(s);
+      const chg = last.close - prev;
+      const pct = prev ? 100 * chg / prev : 0;
+      const cls = pct >= 0 ? "up" : "down";
+      return `<tr>
+        <td>${last.name}</td><td>${last.region}</td>
+        <td>${fmt(last.close)}</td><td>${fmt(prev)}</td>
+        <td class="${cls}">${chg >= 0 ? "+" : ""}${fmt(chg)}</td>
+        <td class="${cls}">${pct >= 0 ? "+" : ""}${fmt(pct)}%</td>
+        <td>${asOf(s, last.date)}</td></tr>`;
+    }).join("");
+  }
+  renderOverview();
 
   // ---------- History chart ----------
   const histSelect = document.getElementById("hist-index");
@@ -125,6 +148,8 @@
         borderWidth: 2, pointRadius: 0, tension: 0.1
       };
     });
+    // Markets close on different holidays, so give the axis every date in order.
+    histChart.data.labels = [...new Set(histChart.data.datasets.flatMap(d => d.data.map(p => p.x)))].sort();
     histChart.update();
   }
   histSelect.addEventListener("change", renderHistory);
@@ -149,7 +174,7 @@
         const ytd = g.filter(r => r.date.startsWith(year));
         base = ytd.length ? ytd[0].close : g[0].close;
       } else if (look === "1") {
-        base = g.length > 1 ? g[g.length - 2].close : last.close;
+        base = previousClose(s);
       } else {
         const when = new Date(Date.now() - Number(look) * 86400000).toISOString().slice(0, 10);
         base = closeBefore(g, when);
@@ -190,21 +215,77 @@
   renderChanges();
 
   // ---------- Biggest daily moves ----------
-  const since = new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10);
-  const moves = [];
-  symbols.forEach(s => {
-    const g = groups[s].filter(r => r.date >= since);
-    for (let i = 1; i < g.length; i++) {
-      const pct = 100 * (g[i].close - g[i - 1].close) / g[i - 1].close;
-      moves.push({ date: g[i].date, name: g[i].name, close: g[i].close, pct });
+  function renderMoves() {
+    const since = new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10);
+    const moves = [];
+    symbols.forEach(s => {
+      const g = groups[s].filter(r => r.date >= since);
+      for (let i = 1; i < g.length; i++) {
+        const pct = 100 * (g[i].close - g[i - 1].close) / g[i - 1].close;
+        moves.push({ date: g[i].date, name: g[i].name, close: g[i].close, pct });
+      }
+    });
+    moves.sort((a, b) => Math.abs(b.pct) - Math.abs(a.pct));
+    const movesBody = document.querySelector("#moves-table tbody");
+    movesBody.innerHTML = moves.slice(0, 20).map(m => {
+      const cls = m.pct >= 0 ? "up" : "down";
+      return `<tr><td>${m.date}</td><td>${m.name}</td>
+        <td>${fmt(m.close)}</td>
+        <td class="${cls}">${m.pct >= 0 ? "+" : ""}${fmt(m.pct)}%</td></tr>`;
+    }).join("");
+  }
+  renderMoves();
+
+  // ---------- Live prices ----------
+  // Reload the Worker's latest prices every minute while the page is visible.
+  const status = document.getElementById("live-status");
+
+  function applyLive(quotes) {
+    let changed = false;
+    quotes.forEach(q => {
+      const g = groups[q.symbol];
+      if (!g) return;
+      const last = g[g.length - 1];
+      if (q.date < last.date) return; // the saved data is newer
+      if (live[q.symbol] && live[q.symbol].time === q.time && live[q.symbol].last === q.last) return;
+      live[q.symbol] = q;
+      if (q.date === last.date) last.close = q.last;
+      else g.push({ ...last, date: q.date, close: q.last });
+      changed = true;
+    });
+    return changed;
+  }
+
+  async function updateLive() {
+    if (document.hidden) return;
+    status.hidden = false;
+    try {
+      const response = await fetch(LIVE_QUOTES_URL, { cache: "no-store" });
+      if (!response.ok) throw new Error(response.status);
+      const { quotes, checkedAt } = await response.json();
+      if (applyLive(quotes)) {
+        lastDate = symbols.map(s => groups[s][groups[s].length - 1].date).sort().pop();
+        document.getElementById("last-date").textContent = lastDate;
+        renderCards();
+        renderOverview();
+        renderHistory();
+        renderChanges();
+        renderMoves();
+      }
+      const time = new Date(checkedAt).toLocaleString("en-US",
+        { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+      const sources = [...new Set(quotes.map(q => q.source))].join(" and ");
+      status.className = "live on";
+      status.textContent = `Latest prices checked ${time} · ${sources}`;
+    } catch (error) {
+      status.className = "live";
+      status.textContent = "Live prices are unavailable right now. Showing the last prices loaded.";
     }
-  });
-  moves.sort((a, b) => Math.abs(b.pct) - Math.abs(a.pct));
-  const movesBody = document.querySelector("#moves-table tbody");
-  movesBody.innerHTML = moves.slice(0, 20).map(m => {
-    const cls = m.pct >= 0 ? "up" : "down";
-    return `<tr><td>${m.date}</td><td>${m.name}</td>
-      <td>${fmt(m.close)}</td>
-      <td class="${cls}">${m.pct >= 0 ? "+" : ""}${fmt(m.pct)}%</td></tr>`;
-  }).join("");
+  }
+
+  if (LIVE_QUOTES_URL) {
+    updateLive();
+    setInterval(updateLive, 60000);
+    document.addEventListener("visibilitychange", updateLive);
+  }
 })();

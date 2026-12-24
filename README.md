@@ -1,6 +1,6 @@
 # Stock Indices Dashboard
 
-A [Streamlit](https://streamlit.io) dashboard of the world's major stock indices, updated automatically twice a day (morning and night) from the Yahoo Finance chart API. Modelled on [econ-dashboard](https://github.com/krameshuno/econ-dashboard), but focused purely on the major stock market indices and their day-to-day changes.
+A dashboard of the world's major stock indices, as a [web page](https://krameshuno.github.io/stock-indices-dashboard/) and a [Streamlit](https://streamlit.io) app. Daily history comes from the Yahoo Finance chart API, and the web page can show live prices from a Cloudflare Worker. Modelled on [econ-dashboard](https://github.com/krameshuno/econ-dashboard), but focused purely on the major stock market indices and their day-to-day changes.
 
 ## What it shows
 
@@ -23,12 +23,23 @@ A [Streamlit](https://streamlit.io) dashboard of the world's major stock indices
 
 ## Update schedule
 
-A GitHub Actions workflow (`.github/workflows/update_data.yml`) runs every day:
+**Daily history.** cron-job.org starts a GitHub Actions workflow (`.github/workflows/update_data.yml`) every 30 minutes during weekday trading hours. The collector fetches daily rows for every index, stores them in `data/indices.csv`, and commits any changes. The file keeps every trading day of the last five years and one row per month before that. You can also start the workflow from the Actions tab.
 
-- **Morning** — 8:00 a.m. New York time, to capture the U.S. close and the overnight Asian session.
-- **Night** — 9:00 p.m. New York time, after the U.S. market close, to capture the day's final values.
+**Live prices.** The Cloudflare Worker in `worker/` checks prices every minute from 13:00 to 21:59 UTC on weekdays (which covers US market hours all year) and every 5 minutes from 00:00 to 12:59 UTC. US indices come from the Public.com API, with Yahoo Finance as the backup. The other indices come from Yahoo Finance. The web page reloads the saved prices every minute.
 
-The collector fetches the full daily history for every index from the Yahoo Finance chart API, stores it in `data/indices.csv`, and commits any changes back to this repository. If the data changed, the commit triggers a redeploy of the dashboard (for example on Streamlit Community Cloud). The workflow can also be started manually from the Actions tab.
+## Live price Worker
+
+The Worker needs one KV namespace, bound as `QUOTES`, and one secret, `PUBLIC_API_SECRET`. Without the secret, it uses Yahoo Finance for every index. Never put the secret in this repository.
+
+```bash
+cd worker
+npm test                                    # run the tests
+npx wrangler kv namespace create QUOTES     # put the id it prints in wrangler.jsonc
+npx wrangler deploy
+npx wrangler secret put PUBLIC_API_SECRET   # paste the Public.com secret when asked
+```
+
+Then set `LIVE_QUOTES_URL` in `config.js` to the Worker address followed by `/quotes`. That address also lists any problems from the last check under `notes`.
 
 ## Running locally
 
