@@ -25,7 +25,7 @@ A dashboard of the world's major stock indices, as a [web page](https://krameshu
 
 **Daily history.** cron-job.org starts a GitHub Actions workflow (`.github/workflows/update_data.yml`) every 30 minutes during weekday trading hours. The collector fetches daily rows for every index, stores them in `data/indices.csv`, and commits any changes. The file keeps every trading day of the last five years and one row per month before that. You can also start the workflow from the Actions tab.
 
-**Live prices.** The Cloudflare Worker in `worker/` checks prices every minute from 13:00 to 21:59 UTC on weekdays (which covers US market hours all year) and every 5 minutes from 00:00 to 12:59 UTC. US indices come from the Public.com API, with Yahoo Finance as the backup. The other indices come from Yahoo Finance. The web page reloads the saved prices every minute.
+**Live prices.** The Cloudflare Worker in `worker/` checks prices every minute from 13:00 to 21:59 UTC on weekdays (which covers US market hours all year) and every 5 minutes from 00:00 to 12:59 UTC. The S&P 500 comes from the Public.com API, with Yahoo Finance as the backup. The other indices come from Yahoo Finance, because Public.com does not quote the Dow or the Nasdaq Composite through its API. The web page reloads the saved prices every minute.
 
 ## Live price Worker
 

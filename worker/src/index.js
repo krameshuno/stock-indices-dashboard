@@ -1,8 +1,7 @@
 // Live prices for the Stock Indices Dashboard.
 //
-// A cron trigger runs refresh(): US indices come from the Public.com API, and
-// everything else (or any US index Public.com cannot quote) from the Yahoo
-// Finance chart API. The result is stored in KV as one JSON document, and
+// A cron trigger runs refresh(): the S&P 500 comes from the Public.com API (with
+// Yahoo as its backup), and everything else from the Yahoo Finance chart API. The result is stored in KV as one JSON document, and
 // fetch() serves that document to the dashboard. Visitors never cause a call to
 // Public.com, and the API secret never leaves the Worker.
 //
@@ -14,11 +13,12 @@ const YAHOO_API = "https://query1.finance.yahoo.com/v8/finance/chart/";
 const KEY = "latest";
 const TOKEN_MINUTES = 15;
 
-// publicSymbols lists the names to try on Public.com, in order.
+// publicSymbols lists the names to try on Public.com, in order. Public.com answers 400
+// for the Dow (DJI) and the Nasdaq Composite (COMP, IXIC), so those use Yahoo.
 const INDICES = [
   { symbol: "^GSPC", timeZone: "America/New_York", publicSymbols: ["SPX"] },
-  { symbol: "^DJI", timeZone: "America/New_York", publicSymbols: ["DJI"] },
-  { symbol: "^IXIC", timeZone: "America/New_York", publicSymbols: ["COMP", "IXIC"] },
+  { symbol: "^DJI", timeZone: "America/New_York" },
+  { symbol: "^IXIC", timeZone: "America/New_York" },
   { symbol: "^STOXX50E", timeZone: "Europe/Berlin" },
   { symbol: "^FTSE", timeZone: "Europe/London" },
   { symbol: "^GDAXI", timeZone: "Europe/Berlin" },

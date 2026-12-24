@@ -23,7 +23,7 @@ beforeEach(async () => {
   worker = (await import(`../src/index.js?load=${++loads}`)).default;
   calls = [];
   yahooFails = new Set();
-  publicReply = symbol => symbol === "IXIC" ? json({}, 400) : json({ quotes: [{
+  publicReply = () => json({ quotes: [{
     outcome: "SUCCESS", last: "101", lastTimestamp: "2026-12-24T15:30:00Z" }] });
   globalThis.fetch = async (url, options = {}) => {
     calls.push(url);
@@ -39,11 +39,11 @@ beforeEach(async () => {
   };
 });
 
-test("US indices use Public.com and the rest use Yahoo", async () => {
+test("the S&P 500 uses Public.com and the rest use Yahoo", async () => {
   const env = { QUOTES: kv(), PUBLIC_API_SECRET: "secret-value" };
   const doc = await refresh(env);
   assert.equal(doc.quotes.length, 8);
-  assert.deepEqual(doc.quotes.filter(q => q.source === "Public.com").map(q => q.symbol), ["^GSPC", "^DJI", "^IXIC"]);
+  assert.deepEqual(doc.quotes.filter(q => q.source === "Public.com").map(q => q.symbol), ["^GSPC"]);
   assert.deepEqual(doc.notes, []);
   assert.ok(!env.QUOTES.store.latest.includes("secret-value") && !env.QUOTES.store.latest.includes("tok"));
   assert.ok(!env.QUOTES.store.latest.includes("A1"));
@@ -66,7 +66,7 @@ test("falls back to Yahoo when Public.com has no quote, and says so", async () =
   publicReply = () => json({}, 400);
   const doc = await refresh({ QUOTES: kv(), PUBLIC_API_SECRET: "s" });
   assert.ok(doc.quotes.every(q => q.source === "Yahoo Finance"));
-  assert.equal(doc.notes.length, 3);
+  assert.equal(doc.notes.length, 1);
 });
 
 test("a 401 forces a new sign-in on the next run", async () => {
