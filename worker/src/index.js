@@ -42,16 +42,14 @@ function localDate(isoTime, timeZone) {
   return new Intl.DateTimeFormat("en-CA", { timeZone }).format(new Date(isoTime));
 }
 
-function buildQuote(index, last, previousClose, time, source) {
+function buildQuote(index, last, time, source) {
   const price = Number(last);
-  const previous = Number(previousClose);
-  if (!time || !(price > 0) || !(previous > 0) || Number.isNaN(new Date(time).getTime())) {
+  if (!time || !(price > 0) || Number.isNaN(new Date(time).getTime())) {
     throw new Error(`${source} sent an incomplete quote`);
   }
   return {
     symbol: index.symbol,
     last: price,
-    previousClose: previous,
     time: new Date(time).toISOString(),
     date: localDate(time, index.timeZone),
     source,
@@ -93,7 +91,7 @@ async function publicQuote(index, { token, accountId }) {
         });
       const quote = data.quotes?.[0];
       if (quote?.outcome !== "SUCCESS") throw new Error(`Public.com ${symbol} has no quote`);
-      return buildQuote(index, quote.last, quote.previousClose, quote.lastTimestamp, "Public.com");
+      return buildQuote(index, quote.last, quote.lastTimestamp, "Public.com");
     } catch (error) {
       lastError = error;
     }
@@ -108,8 +106,7 @@ async function yahooQuote(index) {
     { headers: { "User-Agent": "Mozilla/5.0 (compatible; stock-indices-dashboard/1.0)" } });
   const meta = data.chart?.result?.[0]?.meta;
   if (!meta?.regularMarketTime) throw new Error(`Yahoo ${index.symbol} has no quote`);
-  return buildQuote(index, meta.regularMarketPrice, meta.chartPreviousClose,
-    meta.regularMarketTime * 1000, "Yahoo Finance");
+  return buildQuote(index, meta.regularMarketPrice, meta.regularMarketTime * 1000, "Yahoo Finance");
 }
 
 async function refresh(env) {

@@ -39,11 +39,10 @@
   // Live quotes by symbol, filled in by the live price loop at the end.
   const live = {};
 
-  // The previous close to compare with: the live feed's own, or the row before the latest.
+  // Compare with the saved daily history. Yahoo's own previous close is sometimes wrong.
   function previousClose(s) {
     const g = groups[s];
     const last = g[g.length - 1];
-    if (live[s] && live[s].date === last.date) return live[s].previousClose;
     return g.length > 1 ? g[g.length - 2].close : last.close;
   }
 

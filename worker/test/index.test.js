@@ -24,7 +24,7 @@ beforeEach(async () => {
   calls = [];
   yahooFails = new Set();
   publicReply = symbol => symbol === "IXIC" ? json({}, 400) : json({ quotes: [{
-    outcome: "SUCCESS", last: "101", previousClose: "100", lastTimestamp: "2026-12-24T15:30:00Z" }] });
+    outcome: "SUCCESS", last: "101", lastTimestamp: "2026-12-24T15:30:00Z" }] });
   globalThis.fetch = async (url, options = {}) => {
     calls.push(url);
     if (url.includes("access-tokens")) return json({ accessToken: "tok" });
@@ -35,7 +35,7 @@ beforeEach(async () => {
     }
     const symbol = decodeURIComponent(url.split("/chart/")[1].split("?")[0]);
     if (yahooFails.has(symbol)) return json({}, 429);
-    return json({ chart: { result: [{ meta: { regularMarketPrice: 50, chartPreviousClose: 49, regularMarketTime: NOW } }] } });
+    return json({ chart: { result: [{ meta: { regularMarketPrice: 50, regularMarketTime: NOW } }] } });
   };
 });
 
