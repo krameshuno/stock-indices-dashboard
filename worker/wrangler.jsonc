@@ -12,6 +12,6 @@
   },
   // These schedules save 540 + 156 = 696 times a day. The free plan allows 1,000.
   "kv_namespaces": [
-    { "binding": "QUOTES", "id": "REPLACE_WITH_KV_NAMESPACE_ID" }
+    { "binding": "QUOTES", "id": "c7c4e9b5143f44d1ac3a2843fd3c19e0" }
   ]
 }

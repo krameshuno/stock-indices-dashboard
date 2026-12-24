@@ -29,12 +29,11 @@ A dashboard of the world's major stock indices, as a [web page](https://krameshu
 
 ## Live price Worker
 
-The Worker needs one KV namespace, bound as `QUOTES`, and one secret, `PUBLIC_API_SECRET`. Without the secret, it uses Yahoo Finance for every index. Never put the secret in this repository.
+The Worker needs one KV namespace, bound as `QUOTES` (its id is in `wrangler.jsonc`), and one secret, `PUBLIC_API_SECRET`. Without the secret, it uses Yahoo Finance for every index. Never put the secret in this repository.
 
 ```bash
 cd worker
 npm test                                    # run the tests
-npx wrangler kv namespace create QUOTES     # put the id it prints in wrangler.jsonc
 npx wrangler deploy
 npx wrangler secret put PUBLIC_API_SECRET   # paste the Public.com secret when asked
 ```

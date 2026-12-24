@@ -1,6 +1,13 @@
 import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
-import worker, { refresh, resetSession, INDICES } from "../src/index.js";
+
+let worker, loads = 0;
+
+// Runs one scheduled check and returns what it saved.
+async function refresh(env) {
+  await worker.scheduled({}, env);
+  return env.QUOTES.get("latest");
+}
 
 const NOW = Date.UTC(2026, 11, 24, 15, 30) / 1000;
 let calls, publicReply, yahooFails;
@@ -11,8 +18,9 @@ function kv() {
 }
 const json = (body, status = 200) => new Response(JSON.stringify(body), { status });
 
-beforeEach(() => {
-  resetSession();
+beforeEach(async () => {
+  // A fresh copy of the module, so no sign-in carries over between tests.
+  worker = (await import(`../src/index.js?load=${++loads}`)).default;
   calls = [];
   yahooFails = new Set();
   publicReply = symbol => symbol === "IXIC" ? json({}, 400) : json({ quotes: [{
@@ -77,7 +85,7 @@ test("a failed index keeps its earlier quote", async () => {
   const first = await refresh(env);
   yahooFails.add("^FTSE");
   const second = await refresh(env);
-  assert.equal(second.quotes.length, INDICES.length);
+  assert.equal(second.quotes.length, 8);
   assert.deepEqual(second.quotes.find(q => q.symbol === "^FTSE"), first.quotes.find(q => q.symbol === "^FTSE"));
   assert.match(second.notes.join(), /\^FTSE: Yahoo \^FTSE returned 429/);
 });

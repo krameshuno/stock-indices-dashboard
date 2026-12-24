@@ -15,7 +15,7 @@ const KEY = "latest";
 const TOKEN_MINUTES = 15;
 
 // publicSymbols lists the names to try on Public.com, in order.
-export const INDICES = [
+const INDICES = [
   { symbol: "^GSPC", timeZone: "America/New_York", publicSymbols: ["SPX"] },
   { symbol: "^DJI", timeZone: "America/New_York", publicSymbols: ["DJI"] },
   { symbol: "^IXIC", timeZone: "America/New_York", publicSymbols: ["COMP", "IXIC"] },
@@ -30,8 +30,6 @@ const ALLOWED_ORIGINS = ["https://krameshuno.github.io"];
 
 // Kept in memory only, and lost whenever Cloudflare recycles the Worker.
 let session = null; // { token, accountId, expires }
-
-export function resetSession() { session = null; }
 
 async function requestJson(label, url, options = {}) {
   const response = await fetch(url, { ...options, signal: AbortSignal.timeout(10000) });
@@ -114,7 +112,7 @@ async function yahooQuote(index) {
     meta.regularMarketTime * 1000, "Yahoo Finance");
 }
 
-export async function refresh(env) {
+async function refresh(env) {
   const notes = [];
   let publicSession = null;
   if (env.PUBLIC_API_SECRET) {
