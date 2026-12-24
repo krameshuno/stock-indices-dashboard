@@ -65,6 +65,20 @@ def thin_history(rows: list) -> list:
     return list(kept.values())
 
 
+def add_latest(rows: list, meta: dict, offset: int) -> None:
+    """Use Yahoo's own quote for the latest day, whose daily row can be late or missing."""
+    price, when = meta.get("regularMarketPrice"), meta.get("regularMarketTime")
+    if not price or not when or not rows:
+        return
+    day = time.strftime("%Y-%m-%d", time.gmtime(when + offset))
+    if day == rows[-1]["date"]:
+        rows[-1]["close"] = rounded(price)
+    elif day > rows[-1]["date"]:
+        rows.append({**rows[-1], "date": day, "close": rounded(price), "volume": 0,
+                     "open": None, "high": rounded(meta.get("regularMarketDayHigh")),
+                     "low": rounded(meta.get("regularMarketDayLow"))})
+
+
 def check_daily(symbol: str, rows: list) -> None:
     """Stop the update if Yahoo sent something coarser than daily rows."""
     since = time.strftime("%Y-%m-%d", time.gmtime(time.time() - 60 * 86400))
@@ -106,6 +120,7 @@ def collect() -> None:
                     "close": rounded(close),
                     "volume": quote["volume"][i] if quote["volume"][i] is not None else 0,
                 })
+            add_latest(index_rows, result["meta"], offset)
             index_rows = thin_history(index_rows)
             check_daily(symbol, index_rows)
         except (RuntimeError, KeyError, IndexError, TypeError) as error:
