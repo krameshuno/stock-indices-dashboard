@@ -10,7 +10,8 @@
       "*/5 0-12 * * MON-FRI"    // every 5 minutes for Asia and Europe
     ]
   },
-  // These schedules save 540 + 156 = 696 times a day. The free plan allows 1,000.
+  // These schedules run 540 + 156 = 696 times a day; the free plan allows 1,000 KV saves. A run saves only when
+  // a price changed or the last save is 30 minutes old, so nights, weekends and holidays save far less.
   "kv_namespaces": [
     { "binding": "QUOTES", "id": "c7c4e9b5143f44d1ac3a2843fd3c19e0" }
   ]

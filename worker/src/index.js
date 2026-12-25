@@ -143,6 +143,8 @@ async function refresh(env) {
   const previous = await env.QUOTES.get(KEY, "json");
   const saved = Object.fromEntries((previous?.quotes ?? []).map(q => [q.symbol, q]));
   const quotes = INDICES.map((index, i) => results[i] ?? saved[index.symbol]).filter(Boolean);
+  const same = q => JSON.stringify(q.map(x => [x.symbol, x.last, x.time])); const age = previous?.checkedAt ? Date.now() - Date.parse(previous.checkedAt) : Infinity;
+  if (previous && same(quotes) === same(previous.quotes ?? []) && age < 30 * 60 * 1000) return { ...previous, notes, skipped: true };
   const document = { checkedAt: new Date().toISOString(), quotes, notes };
   await env.QUOTES.put(KEY, JSON.stringify(document));
   return document;
@@ -150,8 +152,8 @@ async function refresh(env) {
 
 export default {
   async scheduled(event, env) {
-    const { quotes, notes } = await refresh(env);
-    console.log(`Saved ${quotes.length} quotes`, notes.join(" | "));
+    const { quotes, notes, skipped } = await refresh(env);
+    console.log(skipped ? "Prices unchanged; not saved" : "Saved " + quotes.length + " quotes", (notes ?? []).join(" | "));
   },
 
   async fetch(request, env) {

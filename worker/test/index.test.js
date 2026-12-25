@@ -83,6 +83,8 @@ test("a 401 forces a new sign-in on the next run", async () => {
 test("a failed index keeps its earlier quote", async () => {
   const env = { QUOTES: kv() };
   const first = await refresh(env);
+  // Age the save so this check writes even though no price moved
+  env.QUOTES.store.latest = JSON.stringify({ ...first, checkedAt: new Date(Date.now() - 31 * 60 * 1000).toISOString() });
   yahooFails.add("^FTSE");
   const second = await refresh(env);
   assert.equal(second.quotes.length, 8);
@@ -103,4 +105,25 @@ test("fetch serves saved prices, allows only the dashboard origin, and calls no 
   assert.equal((await get("/quotes", "https://evil.example")).headers.get("Access-Control-Allow-Origin"), null);
   assert.equal((await get("/", "x")).status, 404);
   assert.equal(calls.length, 0);
+});
+
+test("unchanged prices are not saved again within 30 minutes, but are after", async () => {
+  const env = { QUOTES: kv() };
+  let saves = 0; const put = env.QUOTES.put; env.QUOTES.put = async (k, v) => { saves++; return put(k, v); };
+  await refresh(env); await refresh(env);
+  assert.equal(saves, 1);
+  const doc = JSON.parse(env.QUOTES.store.latest);
+  doc.checkedAt = new Date(Date.now() - 31 * 60 * 1000).toISOString();
+  env.QUOTES.store.latest = JSON.stringify(doc);
+  await refresh(env);
+  assert.equal(saves, 2);
+});
+
+test("a changed price is saved right away", async () => {
+  const env = { QUOTES: kv() };
+  let saves = 0; const put = env.QUOTES.put; env.QUOTES.put = async (k, v) => { saves++; return put(k, v); };
+  await refresh(env);
+  publicReply = () => json({ quotes: [{ outcome: "SUCCESS", last: "102", lastTimestamp: "2026-12-24T15:31:00Z" }] });
+  await refresh({ ...env, PUBLIC_API_SECRET: "s" });
+  assert.equal(saves, 2);
 });
