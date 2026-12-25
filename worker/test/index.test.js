@@ -99,6 +99,7 @@ test("fetch serves saved prices, allows only the dashboard origin, and calls no 
   const ok = await get("/quotes", "https://krameshuno.github.io");
   assert.equal(ok.status, 200);
   assert.equal(ok.headers.get("Access-Control-Allow-Origin"), "https://krameshuno.github.io");
+  assert.equal((await get("/quotes", "https://world-stock-indices.web.app")).headers.get("Access-Control-Allow-Origin"), "https://world-stock-indices.web.app");
   assert.equal((await get("/quotes", "https://evil.example")).headers.get("Access-Control-Allow-Origin"), null);
   assert.equal((await get("/", "x")).status, 404);
   assert.equal(calls.length, 0);

@@ -26,7 +26,7 @@ const INDICES = [
   { symbol: "^HSI", timeZone: "Asia/Hong_Kong" },
 ];
 
-const ALLOWED_ORIGINS = ["https://krameshuno.github.io"];
+const ALLOWED_ORIGINS = ["https://world-stock-indices.web.app", "https://krameshuno.github.io"];
 
 // Kept in memory only, and lost whenever Cloudflare recycles the Worker.
 let session = null; // { token, accountId, expires }

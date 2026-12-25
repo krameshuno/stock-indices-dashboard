@@ -40,7 +40,12 @@ jobs:
             echo "changed=false" >> "$GITHUB_OUTPUT"
           else
             git commit -m "Update data $(date -u +%Y-%m-%d)"
-            git push
+            # another commit may have landed meanwhile; catch up and try again
+            for i in 1 2 3 4 5; do
+              git push && break
+              [ "$i" = 5 ] && exit 1
+              sleep 5; git pull --rebase -X theirs
+            done
             echo "New data committed; the dashboard will pick it up on reload." | tee -a "$GITHUB_STEP_SUMMARY"
             echo "changed=true" >> "$GITHUB_OUTPUT"
           fi

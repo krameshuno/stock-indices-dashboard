@@ -1,6 +1,6 @@
 # Stock Indices Dashboard
 
-A dashboard of the world's major stock indices, as a [web page](https://krameshuno.github.io/stock-indices-dashboard/) and a [Streamlit](https://streamlit.io) app. Daily history comes from the Yahoo Finance chart API, and the web page can show live prices from a Cloudflare Worker. Modelled on [econ-dashboard](https://github.com/krameshuno/econ-dashboard), but focused purely on the major stock market indices and their day-to-day changes.
+A dashboard of the world's major stock indices, as a [web page](https://world-stock-indices.web.app) and a [Streamlit](https://streamlit.io) app. Daily history comes from the Yahoo Finance chart API, and the web page can show live prices from a Cloudflare Worker. Modelled on [econ-dashboard](https://github.com/krameshuno/econ-dashboard), but focused purely on the major stock market indices and their day-to-day changes.
 
 ## What it shows
 
@@ -26,6 +26,8 @@ A dashboard of the world's major stock indices, as a [web page](https://krameshu
 **Daily history.** cron-job.org starts a GitHub Actions workflow (`.github/workflows/update_data.yml`) every 30 minutes during weekday trading hours. The collector fetches daily rows for every index, stores them in `data/indices.csv`, and commits any changes. The file keeps every trading day of the last five years and one row per month before that. You can also start the workflow from the Actions tab.
 
 **Live prices.** The Cloudflare Worker in `worker/` checks prices every minute from 13:00 to 21:59 UTC on weekdays (which covers US market hours all year) and every 5 minutes from 00:00 to 12:59 UTC. The S&P 500 comes from the Public.com API, with Yahoo Finance as the backup. The other indices come from Yahoo Finance, because Public.com does not quote the Dow or the Nasdaq Composite through its API. The web page reloads the saved prices every minute.
+
+**Publishing.** Firebase Hosting serves the web page. The workflow [`firebase_hosting.yml` in krameshuno.github.io](https://github.com/krameshuno/krameshuno.github.io/blob/master/.github/workflows/firebase_hosting.yml), which holds the Firebase key, runs `publish_firebase.py` every 5 minutes. It publishes only when the data or the page has changed, so an update appears within about 5 minutes. The old GitHub Pages address sends visitors to the new one.
 
 ## Live price Worker
 
