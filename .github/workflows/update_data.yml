@@ -1,8 +1,8 @@
 name: Update index data
 
 # Started by cron-job.org through the GitHub API with a fine-grained personal
-# access token (Actions: read and write), every 30 minutes on weekday trading
-# hours. GitHub's own schedule is intentionally not used, so this workflow only
+# access token (Actions: read and write), on weekdays at 6 PM New York time,
+# after every market has closed, with a backup run at 8 PM. GitHub's own schedule is intentionally not used, so this workflow only
 # runs when the outside timer (or a person) triggers it.
 on:
   workflow_dispatch:
