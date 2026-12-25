@@ -20,6 +20,7 @@
     <button data-tab="overview" class="active">Overview</button>
     <button data-tab="history">History</button>
     <button data-tab="changes">Changes</button>
+    <button data-tab="bearbull">Bull or bear</button>
   </nav>
 
   <section id="overview" class="tab active">
@@ -72,6 +73,25 @@
       <thead><tr><th>Date</th><th>Index</th><th>Close</th><th>Daily %</th></tr></thead>
       <tbody></tbody>
     </table></div>
+  </section>
+  <section id="bearbull" class="tab">
+    <h2>Bull or bear territory, and how far each index is from a bear market</h2>
+    <p class="note">A <b>bear market</b> starts when an index closes <b>20% or more below its highest close</b>
+      of the current run. It ends, and a new <b>bull market</b> starts, when the index closes <b>20% or more above
+      its lowest close</b> of the bear market. A fall of 10% to 20% from the high is a <b>correction</b> (still a
+      bull market). Prices update with the live quotes; closes before the last five years are month-end values,
+      so older peaks and lows are approximate.</p>
+    <div id="bb-cards" class="cards"></div>
+    <div class="table-wrap"><table id="bb-table">
+      <thead><tr><th>Index</th><th>Territory</th><th>Since</th><th>Latest</th><th>Highest close</th>
+        <th>Below the high</th><th>Fall needed to enter bear</th><th>Rise needed to return to bull</th></tr></thead>
+      <tbody></tbody>
+    </table></div>
+    <h2>How far below its high each index is</h2>
+    <p class="note">The dashed line at −20% is the bear-market line. Green: less than 10% below the high.
+      Orange: a correction (10% to 20% below). Red: in bear territory. An index that fell past the line stays in
+      bear territory after a bounce until it closes 20% above its bear-market low, so a red bar can sit inside the line.</p>
+    <div class="chart-box"><canvas id="bb-chart"></canvas></div>
   </section>
 </main>
 <footer>Data through <span id="last-date"></span> · <a href="https://github.com/krameshuno/stock-indices-dashboard">GitHub repo</a></footer>

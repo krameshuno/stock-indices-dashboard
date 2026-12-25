@@ -80,6 +80,7 @@
       document.querySelectorAll(".tab").forEach(t => t.classList.remove("active"));
       btn.classList.add("active");
       document.getElementById(btn.dataset.tab).classList.add("active");
+      if (btn.dataset.tab === "bearbull") renderBearBull();   // draw the chart once it has a size
     });
   });
 
@@ -235,6 +236,91 @@
   }
   renderMoves();
 
+
+  // ---------- Bull or bear ----------
+  // Walk the closes with the 20% rule: a bull run keeps its highest close; a close 20% or more below
+  // it starts a bear market. A bear market keeps its lowest close; a close 20% or more above that
+  // starts a new bull market.
+  function marketState(g) {
+    const rows = g.filter(r => r.close > 0);
+    let state = "bull", peak = rows[0], trough = rows[0], since = rows[0].date;
+    rows.forEach(r => {
+      if (state === "bull") {
+        if (r.close > peak.close) peak = r;
+        if (r.close <= 0.8 * peak.close) { state = "bear"; trough = r; since = r.date; }
+      } else {
+        if (r.close < trough.close) trough = r;
+        if (r.close >= 1.2 * trough.close) { state = "bull"; peak = r; since = r.date; }
+      }
+    });
+    const last = rows[rows.length - 1];
+    const below = 100 * (last.close / peak.close - 1);
+    const bearLine = 0.8 * peak.close;
+    return {
+      state, since, last, peak, trough, below, bearLine,
+      fallPct: state === "bull" ? 100 * (1 - bearLine / last.close) : 0,
+      fallPts: state === "bull" ? last.close - bearLine : 0,
+      bullLine: 1.2 * trough.close,
+      risePct: state === "bear" ? 100 * (1.2 * trough.close / last.close - 1) : 0,
+      label: state === "bear" ? "Bear" : below <= -10 ? "Bull (correction)" : "Bull"
+    };
+  }
+
+  const dashLine = {
+    id: "dashLine",
+    afterDatasetsDraw(chart, args, opts) {
+      const x = chart.scales.x, y = chart.scales.y, px = x.getPixelForValue(opts.at), c = chart.ctx;
+      c.save(); c.setLineDash([6, 4]); c.strokeStyle = "#e6edf3"; c.lineWidth = 1.5;
+      c.beginPath(); c.moveTo(px, y.top); c.lineTo(px, y.bottom); c.stroke();
+      c.setLineDash([]); c.fillStyle = "#e6edf3"; c.font = "12px sans-serif"; c.textAlign = "right";
+      c.fillText("Bear line −20%", px - 4, y.top + 12); c.restore();
+    }
+  };
+
+  function renderBearBull() {
+    const st = symbols.map(s => ({ s, ...marketState(groups[s]) }));
+    const color = r => r.state === "bear" ? "#f85149" : r.below <= -10 ? "#ffa657" : "#3fb950";
+    document.getElementById("bb-cards").innerHTML = st.map(r => `<div class="card">
+        <div class="name">${r.last.name}</div>
+        <div class="value" style="color:${color(r)}">${r.label}</div>
+        <div class="delta">${r.state === "bull"
+          ? `Bear if it falls ${fmt(r.fallPct, 1)}% more`
+          : `Needs +${fmt(r.risePct, 1)}% to return to bull`}</div>
+        <div class="meta">${fmt(r.below, 1)}% below its high of ${fmt(r.peak.close)} (${r.peak.date})</div>
+      </div>`).join("");
+    document.querySelector("#bb-table tbody").innerHTML = st.map(r => `<tr>
+        <td>${r.last.name}</td><td style="color:${color(r)};font-weight:600">${r.label}</td>
+        <td class="nw">${r.since}</td><td>${fmt(r.last.close)}</td>
+        <td>${fmt(r.peak.close)}<br><span class="muted nw">${r.peak.date}</span></td>
+        <td class="down">${fmt(r.below, 1)}%</td>
+        <td>${r.state === "bull"
+          ? `<b>${fmt(r.fallPct, 1)}%</b> (${fmt(r.fallPts)} pts)<br><span class="muted">to ${fmt(r.bearLine)}</span>`
+          : `Already in bear territory<br><span class="muted">bear line ${fmt(r.bearLine)}</span>`}</td>
+        <td>${r.state === "bear"
+          ? `<b>+${fmt(r.risePct, 1)}%</b> to ${fmt(r.bullLine)}<br><span class="muted">low ${fmt(r.trough.close)} on ${r.trough.date}</span>`
+          : "–"}</td></tr>`).join("");
+    const sorted = [...st].sort((a, b) => a.below - b.below);
+    window.bbChart && window.bbChart.destroy();
+    window.bbChart = new Chart(document.getElementById("bb-chart"), {
+      type: "bar",
+      data: { labels: sorted.map(r => r.last.name),
+              datasets: [{ label: "Below the high (%)", data: sorted.map(r => r.below),
+                           backgroundColor: sorted.map(color) }] },
+      options: {
+        indexAxis: "y", responsive: true, maintainAspectRatio: false,
+        plugins: { legend: { display: false }, dashLine: { at: -20 },
+                   tooltip: { callbacks: { label: c => `${fmt(c.raw, 1)}% below its high` } } },
+        scales: {
+          x: { min: Math.min(-25, Math.floor(sorted[0].below / 5) * 5 - 5), max: 0,
+               ticks: { color: "#8b949e", callback: v => v + "%" }, grid: { color: "#21262d" } },
+          y: { ticks: { color: "#e6edf3" }, grid: { display: false } }
+        }
+      },
+      plugins: [dashLine]
+    });
+  }
+  renderBearBull();
+
   // ---------- Live prices ----------
   // Reload the Worker's latest prices every minute while the page is visible.
   const status = document.getElementById("live-status");
@@ -270,6 +356,7 @@
         renderHistory();
         renderChanges();
         renderMoves();
+        renderBearBull();
       }
       const time = new Date(checkedAt).toLocaleString("en-US",
         { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });

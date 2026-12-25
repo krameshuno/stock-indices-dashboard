@@ -35,6 +35,34 @@ def close_before(g: pd.DataFrame, when) -> float:
     return earlier.iloc[-1]["close"] if not earlier.empty else g.iloc[0]["close"]
 
 
+def market_state(g: pd.DataFrame) -> dict:
+    """Bull or bear by the 20% rule: 20% below the run's highest close starts a bear market;
+    20% above the bear market's lowest close starts a new bull market."""
+    g = g[g["close"] > 0]
+    state, peak, trough, since = "bull", g.iloc[0], g.iloc[0], g.iloc[0]["date"]
+    for _, r in g.iterrows():
+        if state == "bull":
+            if r["close"] > peak["close"]:
+                peak = r
+            if r["close"] <= 0.8 * peak["close"]:
+                state, trough, since = "bear", r, r["date"]
+        else:
+            if r["close"] < trough["close"]:
+                trough = r
+            if r["close"] >= 1.2 * trough["close"]:
+                state, peak, since = "bull", r, r["date"]
+    last = g.iloc[-1]
+    below = 100 * (last["close"] / peak["close"] - 1)
+    bear_line = 0.8 * peak["close"]
+    return {"Index": last["name"],
+            "Territory": "Bear" if state == "bear" else ("Bull (correction)" if below <= -10 else "Bull"),
+            "Since": since.date(), "Latest": last["close"], "Highest close": peak["close"],
+            "High date": peak["date"].date(), "Below the high %": below, "Bear line": bear_line,
+            "Fall needed to enter bear %": 100 * (1 - bear_line / last["close"]) if state == "bull" else None,
+            "Rise needed to return to bull %": (100 * (1.2 * trough["close"] / last["close"] - 1)
+                                                if state == "bear" else None)}
+
+
 def main() -> None:
     st.title("Stock Indices Dashboard")
     st.caption("Major world stock indices, with daily history from the Yahoo Finance chart API.")
@@ -45,7 +73,19 @@ def main() -> None:
         return
     today = data["date"].max()
     st.info(f"Data through **{today:%B %d, %Y}** · {data['symbol'].nunique()} indices")
-    overview, history, changes = st.tabs(["Overview", "History", "Changes"])
+    overview, history, changes, bearbull = st.tabs(["Overview", "History", "Changes", "Bull or bear"])
+
+    with bearbull:
+        st.subheader("Bull or bear territory, and how far each index is from a bear market")
+        st.caption("A bear market starts when an index closes 20% or more below its highest close of the current "
+                   "run; it ends when the index closes 20% or more above its bear-market low. 10% to 20% below the "
+                   "high is a correction. Closes before the last five years are month-end values.")
+        bb = pd.DataFrame([market_state(g) for _, g in data.groupby("symbol")])
+        st.dataframe(bb.style.format({"Latest": "{:,.2f}", "Highest close": "{:,.2f}", "Bear line": "{:,.2f}",
+                                      "Below the high %": "{:+.1f}%", "Fall needed to enter bear %": "{:.1f}%",
+                                      "Rise needed to return to bull %": "{:+.1f}%"}, na_rep="–"),
+                     use_container_width=True, hide_index=True)
+        st.bar_chart(bb.set_index("Index")["Below the high %"], horizontal=True)
 
     with overview:
         st.subheader("Latest values and daily change")
