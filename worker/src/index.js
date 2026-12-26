@@ -1,9 +1,11 @@
 // Live prices for the Stock Indices Dashboard.
 //
-// A cron trigger runs refresh(): the S&P 500 comes from the Public.com API (with
-// Yahoo as its backup), and everything else from the Yahoo Finance chart API. The result is stored in KV as one JSON document, and
-// fetch() serves that document to the dashboard. Visitors never cause a call to
-// Public.com, and the API secret never leaves the Worker.
+// GET /quotes runs refresh() when Cloudflare has no copy younger than 10 seconds (5 minutes on weekends):
+// the S&P 500 comes from the Public.com API (with Yahoo as its backup), and everything else from the Yahoo
+// Finance chart API. Cloudflare's cache shares each answer between all visitors, so the price sources are
+// asked at most about once every 10 seconds per Cloudflare location, however many people are watching.
+// KV keeps a backup copy (saved at most every 30 minutes) for any index whose source fails; nothing runs
+// on a schedule. The API secret never leaves the Worker.
 //
 // Required binding: QUOTES (KV namespace)
 // Required secret:  PUBLIC_API_SECRET (without it, every index uses Yahoo)
@@ -11,6 +13,14 @@
 const PUBLIC_API = "https://api.public.com";
 const YAHOO_API = "https://query1.finance.yahoo.com/v8/finance/chart/";
 const KEY = "latest";
+const SAVE_EVERY_MS = 30 * 60 * 1000;
+
+// How long Cloudflare may reuse an answer: 10 seconds on weekdays, 5 minutes on weekends (UTC), when no
+// index trades and the prices cannot change.
+function freshSeconds(now = new Date()) {
+  const day = now.getUTCDay();
+  return day === 0 || day === 6 ? 300 : 10;
+}
 const TOKEN_MINUTES = 15;
 
 // publicSymbols lists the names to try on Public.com, in order. Public.com answers 400
@@ -109,7 +119,7 @@ async function yahooQuote(index) {
   return buildQuote(index, meta.regularMarketPrice, meta.regularMarketTime * 1000, "Yahoo Finance");
 }
 
-async function refresh(env) {
+async function refresh(env, ctx) {
   const notes = [];
   let publicSession = null;
   if (env.PUBLIC_API_SECRET) {
@@ -143,20 +153,18 @@ async function refresh(env) {
   const previous = await env.QUOTES.get(KEY, "json");
   const saved = Object.fromEntries((previous?.quotes ?? []).map(q => [q.symbol, q]));
   const quotes = INDICES.map((index, i) => results[i] ?? saved[index.symbol]).filter(Boolean);
-  const same = q => JSON.stringify(q.map(x => [x.symbol, x.last, x.time])); const age = previous?.checkedAt ? Date.now() - Date.parse(previous.checkedAt) : Infinity;
-  if (previous && same(quotes) === same(previous.quotes ?? []) && age < 30 * 60 * 1000) return { ...previous, notes, skipped: true };
   const document = { checkedAt: new Date().toISOString(), quotes, notes };
-  await env.QUOTES.put(KEY, JSON.stringify(document));
+  // KV's free plan allows 1,000 saves a day; the backup copy is saved at most once every 30 minutes (48 a day).
+  const age = previous?.savedAt ? Date.now() - Date.parse(previous.savedAt) : Infinity;
+  if (age >= SAVE_EVERY_MS && quotes.length) {
+    const save = env.QUOTES.put(KEY, JSON.stringify({ ...document, savedAt: document.checkedAt }));
+    if (ctx) ctx.waitUntil(save); else await save;
+  }
   return document;
 }
 
 export default {
-  async scheduled(event, env) {
-    const { quotes, notes, skipped } = await refresh(env);
-    console.log(skipped ? "Prices unchanged; not saved" : "Saved " + quotes.length + " quotes", (notes ?? []).join(" | "));
-  },
-
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const headers = { "Content-Type": "application/json", "Cache-Control": "no-store", Vary: "Origin" };
     const origin = request.headers.get("Origin");
     if (ALLOWED_ORIGINS.includes(origin)) headers["Access-Control-Allow-Origin"] = origin;
@@ -164,8 +172,19 @@ export default {
 
     if (request.method !== "GET") return reply({ error: "Use GET" }, 405);
     if (new URL(request.url).pathname !== "/quotes") return reply({ error: "Try /quotes" }, 404);
-    // 30 seconds is the shortest time KV can hold a value in its local cache.
-    const saved = await env.QUOTES.get(KEY, { type: "json", cacheTtl: 30 });
-    return saved ? reply(saved) : reply({ error: "No prices saved yet" }, 503);
+
+    const cache = caches.default, key = new Request("https://quotes.cache/latest");
+    const hit = await cache.match(key);
+    if (hit) return new Response(hit.body, { headers });
+    try {
+      const document = await refresh(env, ctx);
+      if (!document.quotes.length) throw new Error("No prices yet");
+      const body = JSON.stringify(document);
+      ctx.waitUntil(cache.put(key, new Response(body, { headers: { "Cache-Control": `public, max-age=${freshSeconds()}` } })));
+      return new Response(body, { headers });
+    } catch (error) {
+      const saved = await env.QUOTES.get(KEY, "json");     // the backup copy, if the sources failed outright
+      return saved ? reply(saved) : reply({ error: "No prices saved yet" }, 503);
+    }
   },
 };

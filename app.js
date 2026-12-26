@@ -341,19 +341,6 @@
     return changed;
   }
 
-  // When the Worker next refreshes prices (its cron, in UTC): every minute 13:00 to 21:59 on
-  // weekdays (US hours), every 5 minutes 00:00 to 12:55 on weekdays (Asia and Europe), none on weekends.
-  function nextPriceUpdate() {
-    const d = new Date(); d.setUTCSeconds(0, 0); d.setUTCMinutes(d.getUTCMinutes() + 1);
-    for (let i = 0; i < 4 * 24 * 60; i++) {
-      const wd = d.getUTCDay(), h = d.getUTCHours(), m = d.getUTCMinutes();
-      if (wd >= 1 && wd <= 5 && ((h >= 13 && h <= 21) || (h <= 12 && m % 5 === 0))) break;
-      d.setUTCMinutes(m + 1);
-    }
-    const same = d.toDateString() === new Date().toDateString();
-    return d.toLocaleString("en-US", same ? { hour: "numeric", minute: "2-digit" } : { weekday: "short", hour: "numeric", minute: "2-digit" });
-  }
-
   async function updateLive() {
     if (document.hidden) return;
     status.hidden = false;
@@ -372,10 +359,10 @@
         renderBearBull();
       }
       const time = new Date(checkedAt).toLocaleString("en-US",
-        { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+        { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", second: "2-digit" });
       const sources = [...new Set(quotes.map(q => q.source))].join(" and ");
       status.className = "live on";
-      status.textContent = `Latest prices checked ${time} · next update ${nextPriceUpdate()} · ${sources}`;
+      status.textContent = `Latest prices checked ${time} · updates every 10 seconds · ${sources}`;
     } catch (error) {
       status.className = "live";
       status.textContent = "Live prices are unavailable right now. Showing the last prices loaded.";
@@ -384,7 +371,7 @@
 
   if (LIVE_QUOTES_URL) {
     updateLive();
-    setInterval(updateLive, 60000);
+    setInterval(updateLive, 10000);   // the Worker shares one answer per 10 seconds between all visitors
     document.addEventListener("visibilitychange", updateLive);
   }
 })();

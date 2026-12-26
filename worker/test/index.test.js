@@ -3,10 +3,18 @@ import assert from "node:assert/strict";
 
 let worker, loads = 0;
 
-// Runs one scheduled check and returns what it saved.
+// One visitor request with an empty Cloudflare cache; returns the prices it served.
+const ctx = () => { const waits = []; return { waits, waitUntil: p => waits.push(p) }; };
 async function refresh(env) {
-  await worker.scheduled({}, env);
-  return env.QUOTES.get("latest");
+  const c = ctx();
+  const response = await worker.fetch(new Request("https://w.dev/quotes"), env, c);
+  await Promise.all(c.waits);
+  return response.json();
+}
+// A cache that keeps answers, like Cloudflare's, for the tests that need one.
+function realCache() {
+  const kept = new Map();
+  return { match: async r => kept.get(r.url)?.clone(), put: async (r, res) => { kept.set(r.url, res.clone()); } };
 }
 
 const NOW = Date.UTC(2026, 11, 24, 15, 30) / 1000;
@@ -19,6 +27,7 @@ function kv() {
 const json = (body, status = 200) => new Response(JSON.stringify(body), { status });
 
 beforeEach(async () => {
+  globalThis.caches = { default: { match: async () => undefined, put: async () => {} } };
   // A fresh copy of the module, so no sign-in carries over between tests.
   worker = (await import(`../src/index.js?load=${++loads}`)).default;
   calls = [];
@@ -92,38 +101,50 @@ test("a failed index keeps its earlier quote", async () => {
   assert.match(second.notes.join(), /\^FTSE: Yahoo \^FTSE returned 429/);
 });
 
-test("fetch serves saved prices, allows only the dashboard origin, and calls no API", async () => {
+test("visitors within 10 seconds share one answer; only the dashboard origin is allowed", async () => {
   const env = { QUOTES: kv() };
-  const get = (path, origin) => worker.fetch(new Request(`https://w.dev${path}`, { headers: { Origin: origin } }), env);
-  assert.equal((await get("/quotes", "https://krameshuno.github.io")).status, 503);
-  await refresh(env);
-  calls = [];
+  globalThis.caches = { default: realCache() };
+  const get = async (path, origin) => { const c = ctx();
+    const r = await worker.fetch(new Request(`https://w.dev${path}`, { headers: { Origin: origin } }), env, c);
+    await Promise.all(c.waits); return r; };
   const ok = await get("/quotes", "https://krameshuno.github.io");
   assert.equal(ok.status, 200);
   assert.equal(ok.headers.get("Access-Control-Allow-Origin"), "https://krameshuno.github.io");
-  assert.equal((await get("/quotes", "https://world-stock-indices.web.app")).headers.get("Access-Control-Allow-Origin"), "https://world-stock-indices.web.app");
+  calls = [];
+  const again = await get("/quotes", "https://world-stock-indices.web.app");
+  assert.equal(again.headers.get("Access-Control-Allow-Origin"), "https://world-stock-indices.web.app");
+  assert.equal((await again.json()).quotes.length, 8);
   assert.equal((await get("/quotes", "https://evil.example")).headers.get("Access-Control-Allow-Origin"), null);
   assert.equal((await get("/", "x")).status, 404);
-  assert.equal(calls.length, 0);
+  assert.equal(calls.length, 0);   // served from the shared cache, no price source asked
 });
 
-test("unchanged prices are not saved again within 30 minutes, but are after", async () => {
+test("the backup copy is saved at most every 30 minutes", async () => {
   const env = { QUOTES: kv() };
   let saves = 0; const put = env.QUOTES.put; env.QUOTES.put = async (k, v) => { saves++; return put(k, v); };
   await refresh(env); await refresh(env);
   assert.equal(saves, 1);
   const doc = JSON.parse(env.QUOTES.store.latest);
-  doc.checkedAt = new Date(Date.now() - 31 * 60 * 1000).toISOString();
+  doc.savedAt = new Date(Date.now() - 31 * 60 * 1000).toISOString();
   env.QUOTES.store.latest = JSON.stringify(doc);
   await refresh(env);
   assert.equal(saves, 2);
 });
 
-test("a changed price is saved right away", async () => {
+test("a changed price is served right away without an extra save", async () => {
   const env = { QUOTES: kv() };
   let saves = 0; const put = env.QUOTES.put; env.QUOTES.put = async (k, v) => { saves++; return put(k, v); };
-  await refresh(env);
-  publicReply = () => json({ quotes: [{ outcome: "SUCCESS", last: "102", lastTimestamp: "2026-12-24T15:31:00Z" }] });
   await refresh({ ...env, PUBLIC_API_SECRET: "s" });
-  assert.equal(saves, 2);
+  publicReply = () => json({ quotes: [{ outcome: "SUCCESS", last: "102", lastTimestamp: "2026-12-24T15:31:00Z" }] });
+  const doc = await refresh({ ...env, PUBLIC_API_SECRET: "s" });
+  assert.equal(doc.quotes.find(q => q.symbol === "^GSPC").last, 102);
+  assert.equal(saves, 1);
+});
+
+test("when every source fails, the backup copy is served", async () => {
+  const env = { QUOTES: kv() };
+  await refresh(env);
+  globalThis.fetch = async () => { throw new Error("offline"); };
+  const doc = await refresh(env);
+  assert.equal(doc.quotes.length, 8);
 });
