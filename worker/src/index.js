@@ -122,11 +122,21 @@ async function yahooQuote(index) {
 async function refresh(env, ctx) {
   const notes = [];
   let publicSession = null;
-  if (env.PUBLIC_API_SECRET) {
+  // After Public.com refuses the sign-in (a removed or wrong key), don't try again for 6 hours; the
+  // pause is kept in Cloudflare's cache so every request at that location shares it.
+  const pauseKey = new Request("https://quotes.cache/public-paused");
+  const paused = typeof caches !== "undefined" && await caches.default.match(pauseKey);
+  if (env.PUBLIC_API_SECRET && paused) {
+    notes.push("Public.com sign-in was refused recently, so every index uses Yahoo for now");
+  } else if (env.PUBLIC_API_SECRET) {
     try {
       publicSession = await openSession(env);
     } catch (error) {
       notes.push(error.message);
+      if (/returned 40[13]/.test(error.message) && typeof caches !== "undefined") {
+        const pause = caches.default.put(pauseKey, new Response("1", { headers: { "Cache-Control": "public, max-age=21600" } }));
+        if (ctx) ctx.waitUntil(pause); else await pause;
+      }
     }
   } else {
     notes.push("PUBLIC_API_SECRET is not set, so every index uses Yahoo");

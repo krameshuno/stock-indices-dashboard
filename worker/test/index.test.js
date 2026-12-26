@@ -148,3 +148,20 @@ test("when every source fails, the backup copy is served", async () => {
   const doc = await refresh(env);
   assert.equal(doc.quotes.length, 8);
 });
+
+test("a refused Public.com sign-in pauses sign-ins for later requests", async () => {
+  const env = { QUOTES: kv(), PUBLIC_API_SECRET: "old-key" };
+  globalThis.caches = { default: realCache() };
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async (url, o) => url.includes("access-tokens") ? json({}, 401) : realFetch(url, o);
+  const first = await worker.fetch(new Request("https://w.dev/quotes"), env, { waitUntil: () => {} });
+  assert.equal((await first.json()).quotes.length, 8);
+  await new Promise(r => setTimeout(r, 0));
+  // the answer cache would hide the second sign-in, so drop it and keep only the pause
+  const keepPause = globalThis.caches.default; const m = keepPause.match;
+  globalThis.caches.default = { ...keepPause, match: async r => r.url.endsWith("/latest") ? undefined : m(r) };
+  calls = [];
+  const second = await (await worker.fetch(new Request("https://w.dev/quotes"), env, { waitUntil: () => {} })).json();
+  assert.ok(!calls.some(u => u.includes("access-tokens")));
+  assert.ok(second.notes.some(n => n.includes("refused recently")));
+});
