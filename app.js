@@ -321,6 +321,36 @@
   }
   renderBearBull();
 
+  // ---------- Data for the Ask AI chat (chat.js) ----------
+  // Everything the page shows, as plain text: latest prices, changes over several periods, bull or bear
+  // territory, the biggest recent moves, the last 30 closes and each year's last close.
+  window.chatContext = () => {
+    const before = (g, date) => { let r = null; for (const x of g) { if (x.date <= date) r = x; else break; } return r; };
+    const ago = days => new Date(Date.now() - days * 86400000).toISOString().slice(0, 10);
+    const pct = (a, b) => (a && b && b.close) ? `${a.close >= b.close ? "+" : ""}${fmt(100 * (a.close / b.close - 1))}%` : "n/a";
+    const out = [`Daily history through ${lastDate}; live prices replace the latest close while markets are open.`, ""];
+    symbols.forEach(s => {
+      const g = groups[s], last = g[g.length - 1], prev = previousClose(s), m = marketState(g);
+      const y = last.date.slice(0, 4), year = g.filter(r => r.date >= ago(365));
+      const hi = year.reduce((a, r) => r.close > a.close ? r : a, year[0]), lo = year.reduce((a, r) => r.close < a.close ? r : a, year[0]);
+      out.push(`=== ${last.name} (${s}) · ${last.region} · ${last.currency || ""}`,
+        `Latest ${fmt(last.close)} (${asOf(s, last.date)}); previous close ${fmt(prev)}; day ${last.close >= prev ? "+" : ""}${fmt(last.close - prev)} (${prev ? (last.close >= prev ? "+" : "") + fmt(100 * (last.close / prev - 1)) : "0"}%).`,
+        `Change: 1 week ${pct(last, before(g, ago(7)))}, 1 month ${pct(last, before(g, ago(30)))}, 3 months ${pct(last, before(g, ago(91)))}, year to date ${pct(last, before(g, (+y - 1) + "-12-31"))}, 1 year ${pct(last, before(g, ago(365)))}, 5 years ${pct(last, before(g, ago(1826)))}.`,
+        `52-week high ${fmt(hi.close)} on ${hi.date}; 52-week low ${fmt(lo.close)} on ${lo.date}.`,
+        `Market: ${m.label} since ${m.since}; ${fmt(Math.abs(m.below), 1)}% below its high of ${fmt(m.peak.close)} (${m.peak.date}); ` +
+          (m.state === "bull" ? `a fall of ${fmt(m.fallPct, 1)}% more (to ${fmt(m.bearLine)}) would make it a bear market.`
+                              : `needs +${fmt(m.risePct, 1)}% (to ${fmt(m.bullLine)}) to return to a bull market; bear-market low ${fmt(m.trough.close)} on ${m.trough.date}.`),
+        "Last 30 closes: " + g.slice(-30).map(r => `${r.date} ${fmt(r.close)}`).join("; "),
+        "Last close of each year: " + Object.values(g.reduce((a, r) => (a[r.date.slice(0, 4)] = r, a), {})).map(r => `${r.date.slice(0, 4)} ${fmt(r.close)}`).join("; "), "");
+    });
+    const since = ago(30), moves = [];
+    symbols.forEach(s => { const g = groups[s].filter(r => r.date >= since);
+      for (let i = 1; i < g.length; i++) moves.push(`${g[i].date} ${g[i].name} ${g[i].close >= g[i - 1].close ? "+" : ""}${fmt(100 * (g[i].close / g[i - 1].close - 1))}%`); });
+    moves.sort((a, b) => Math.abs(parseFloat(b.split(" ").pop())) - Math.abs(parseFloat(a.split(" ").pop())));
+    out.push("Biggest daily moves in the last 30 days: " + moves.slice(0, 15).join("; "));
+    return out.join("\n");
+  };
+
   // ---------- Live prices ----------
   // Reload the Worker's latest prices every minute while the page is visible.
   const status = document.getElementById("live-status");

@@ -21,7 +21,7 @@ import requests
 SITE = os.environ.get("STOCKS_SITE", "world-stock-indices")
 URL = f"https://{SITE}.web.app"
 FOLDER = Path(__file__).parent
-PAGES = ["index.html", "style.css", "config.js", "app.js", "data/indices.csv"]
+PAGES = ["index.html", "style.css", "config.js", "app.js", "chat_widget.js", "chat_widget.css", "chat.js", "data/indices.csv"]
 HEADERS = {"**": {"Cache-Control": "no-cache"}}      # browsers ask for a newer copy every time
 
 
