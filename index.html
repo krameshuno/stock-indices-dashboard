@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="random">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -7,16 +7,42 @@
 <script>
 // The dashboard moved to Firebase; the old GitHub Pages address sends visitors there.
 if (location.hostname === "krameshuno.github.io") location.replace("https://world-stock-indices.web.app/");
+(function () {
+  var valid = ["glass", "charcoal", "random", "frost", "dark", "light"];
+  var t = "random";
+  try { var s = localStorage.getItem("theme"); if (valid.indexOf(s) >= 0) t = s; } catch (e) {}
+  document.documentElement.dataset.theme = t;
+})();
 </script>
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="chat_widget.css">
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 </head>
 <body>
-<header>
-  <h1>📈 Stock Indices Dashboard</h1>
-  <p class="sub">Major world stock indices · daily history from the Yahoo Finance chart API</p>
-  <p class="live" id="live-status" role="status" hidden></p>
+<header class="topbar">
+  <div class="tb-main">
+    <h1>📈 Stock Indices Dashboard</h1>
+    <p class="sub">Major world stock indices · daily history from the Yahoo Finance chart API</p>
+    <p class="live" id="live-status" role="status" hidden></p>
+  </div>
+  <div class="tb-controls">
+    <div class="themesw" role="group" aria-label="Theme">
+      <button type="button" data-t="random" title="Random">◈ Random</button>
+      <button type="button" data-t="glass" title="Glass">✦ Glass</button>
+      <button type="button" data-t="charcoal" title="Charcoal">▪ Charcoal</button>
+      <button type="button" data-t="frost" title="Frost">○ Frost</button>
+      <button type="button" data-t="dark" title="Dark">🌙 Dark</button>
+      <button type="button" data-t="light" title="Light">☀️ Light</button>
+    </div>
+    <select id="themeSelect" class="theme-sel" aria-label="Theme selector">
+      <option value="random">◈ Random</option>
+      <option value="glass">✦ Glass</option>
+      <option value="charcoal">▪ Charcoal</option>
+      <option value="frost">○ Frost</option>
+      <option value="dark">🌙 Dark</option>
+      <option value="light">☀️ Light</option>
+    </select>
+  </div>
 </header>
 <main>
   <section id="cards" class="cards"></section>
@@ -100,6 +126,34 @@ if (location.hostname === "krameshuno.github.io") location.replace("https://worl
   </section>
 </main>
 <footer>Data through <span id="last-date"></span> · <a href="https://github.com/krameshuno/stock-indices-dashboard">GitHub repo</a></footer>
+<script>
+(function () {
+  var valid = ["glass", "charcoal", "random", "frost", "dark", "light"];
+  var cur = function () { var t = document.documentElement.dataset.theme; return valid.indexOf(t) >= 0 ? t : "random"; };
+  var sync = function () {
+    var t = cur();
+    document.querySelectorAll(".themesw button").forEach(function (b) {
+      b.classList.toggle("on", b.dataset.t === t);
+      b.setAttribute("aria-pressed", b.dataset.t === t ? "true" : "false");
+    });
+    var s = document.getElementById("themeSelect"); if (s) s.value = t;
+  };
+  var setTheme = function (t) {
+    if (valid.indexOf(t) < 0) t = "random";
+    document.documentElement.dataset.theme = t;
+    try { localStorage.setItem("theme", t); } catch (e) {}
+    sync();
+    window.dispatchEvent(new Event("themechange"));
+  };
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest(".themesw button"); if (b) setTheme(b.dataset.t);
+  });
+  document.addEventListener("change", function (e) {
+    if (e.target && e.target.id === "themeSelect") setTheme(e.target.value);
+  });
+  document.addEventListener("DOMContentLoaded", sync);
+})();
+</script>
 <script src="config.js"></script>
 <script src="app.js"></script>
 <script src="chat_widget.js"></script>

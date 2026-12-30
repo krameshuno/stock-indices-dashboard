@@ -113,16 +113,24 @@
     histSelect.appendChild(opt);
   });
 
+  function chartPalette() {
+    const t = document.documentElement.dataset.theme;
+    const isLight = t === "light" || t === "frost";
+    return isLight
+      ? { text: "#1f2328", muted: "#59636e", grid: "rgba(15,23,42,0.10)" }
+      : { text: "#e6edf3", muted: "#a0a8b8", grid: "rgba(255,255,255,0.09)" };
+  }
+
   const histChart = new Chart(document.getElementById("history-chart"), {
     type: "line",
     data: { datasets: [] },
     options: {
       responsive: true, maintainAspectRatio: false,
       interaction: { mode: "index", intersect: false },
-      plugins: { legend: { labels: { color: "#e6edf3" } } },
+      plugins: { legend: { labels: { color: chartPalette().text } } },
       scales: {
-        x: { ticks: { color: "#8b949e", maxTicksLimit: 10 }, grid: { color: "#21262d" } },
-        y: { ticks: { color: "#8b949e" }, grid: { color: "#21262d" } }
+        x: { ticks: { color: chartPalette().muted, maxTicksLimit: 10 }, grid: { color: chartPalette().grid } },
+        y: { ticks: { color: chartPalette().muted }, grid: { color: chartPalette().grid } }
       }
     }
   });
@@ -205,8 +213,8 @@
         responsive: true, maintainAspectRatio: false,
         plugins: { legend: { display: false } },
         scales: {
-          x: { ticks: { color: "#8b949e", maxRotation: 45, minRotation: 30 }, grid: { display: false } },
-          y: { ticks: { color: "#8b949e", callback: v => v + "%" }, grid: { color: "#21262d" } }
+          x: { ticks: { color: chartPalette().muted, maxRotation: 45, minRotation: 30 }, grid: { display: false } },
+          y: { ticks: { color: chartPalette().muted, callback: v => v + "%" }, grid: { color: chartPalette().grid } }
         }
       }
     });
@@ -270,9 +278,10 @@
     id: "dashLine",
     afterDatasetsDraw(chart, args, opts) {
       const x = chart.scales.x, y = chart.scales.y, px = x.getPixelForValue(opts.at), c = chart.ctx;
-      c.save(); c.setLineDash([6, 4]); c.strokeStyle = "#e6edf3"; c.lineWidth = 1.5;
+      const cp = chartPalette();
+      c.save(); c.setLineDash([6, 4]); c.strokeStyle = cp.text; c.lineWidth = 1.5;
       c.beginPath(); c.moveTo(px, y.top); c.lineTo(px, y.bottom); c.stroke();
-      c.setLineDash([]); c.fillStyle = "#e6edf3"; c.font = "12px sans-serif"; c.textAlign = "right";
+      c.setLineDash([]); c.fillStyle = cp.text; c.font = "12px sans-serif"; c.textAlign = "right";
       c.fillText("Bear line −20%", px - 4, y.top + 12); c.restore();
     }
   };
@@ -312,14 +321,25 @@
                    tooltip: { callbacks: { label: c => `${fmt(c.raw, 1)}% below its high` } } },
         scales: {
           x: { min: Math.min(-25, Math.floor(sorted[0].below / 5) * 5 - 5), max: 0,
-               ticks: { color: "#8b949e", callback: v => v + "%" }, grid: { color: "#21262d" } },
-          y: { ticks: { color: "#e6edf3" }, grid: { display: false } }
+               ticks: { color: chartPalette().muted, callback: v => v + "%" }, grid: { color: chartPalette().grid } },
+          y: { ticks: { color: chartPalette().text }, grid: { display: false } }
         }
       },
       plugins: [dashLine]
     });
   }
   renderBearBull();
+  window.addEventListener("themechange", () => {
+    const cp = chartPalette();
+    histChart.options.plugins.legend.labels.color = cp.text;
+    histChart.options.scales.x.ticks.color = cp.muted;
+    histChart.options.scales.x.grid.color = cp.grid;
+    histChart.options.scales.y.ticks.color = cp.muted;
+    histChart.options.scales.y.grid.color = cp.grid;
+    histChart.update();
+    renderChanges();
+    renderBearBull();
+  });
 
   // ---------- Data for the Ask AI chat (chat.js) ----------
   // Everything the page shows, as plain text: latest prices, changes over several periods, bull or bear
