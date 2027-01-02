@@ -8,7 +8,7 @@
 // The dashboard moved to Firebase; the old GitHub Pages address sends visitors there.
 if (location.hostname === "krameshuno.github.io") location.replace("https://world-stock-indices.web.app/");
 (function () {
-  var valid = ["glass", "charcoal", "random", "frost", "dark", "light"];
+  var valid = ["liquid", "glass", "charcoal", "random", "frost", "dark", "light"];
   var t = "random";
   try { var s = localStorage.getItem("theme"); if (valid.indexOf(s) >= 0) t = s; } catch (e) {}
   document.documentElement.dataset.theme = t;
@@ -27,6 +27,7 @@ if (location.hostname === "krameshuno.github.io") location.replace("https://worl
   </div>
   <div class="tb-controls">
     <div class="themesw" role="group" aria-label="Theme">
+      <button type="button" data-t="liquid" title="Liquid Glass">◉ Liquid</button>
       <button type="button" data-t="random" title="Random">◈ Random</button>
       <button type="button" data-t="glass" title="Glass">✦ Glass</button>
       <button type="button" data-t="charcoal" title="Charcoal">▪ Charcoal</button>
@@ -35,6 +36,7 @@ if (location.hostname === "krameshuno.github.io") location.replace("https://worl
       <button type="button" data-t="light" title="Light">☀️ Light</button>
     </div>
     <select id="themeSelect" class="theme-sel" aria-label="Theme selector">
+      <option value="liquid">◉ Liquid Glass</option>
       <option value="random">◈ Random</option>
       <option value="glass">✦ Glass</option>
       <option value="charcoal">▪ Charcoal</option>
@@ -128,7 +130,7 @@ if (location.hostname === "krameshuno.github.io") location.replace("https://worl
 <footer>Data through <span id="last-date"></span> · <a href="https://github.com/krameshuno/stock-indices-dashboard">GitHub repo</a></footer>
 <script>
 (function () {
-  var valid = ["glass", "charcoal", "random", "frost", "dark", "light"];
+  var valid = ["liquid", "glass", "charcoal", "random", "frost", "dark", "light"];
   var cur = function () { var t = document.documentElement.dataset.theme; return valid.indexOf(t) >= 0 ? t : "random"; };
   var sync = function () {
     var t = cur();
