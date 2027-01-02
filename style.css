@@ -27,16 +27,41 @@ html[data-theme="random"] {
   --radius: 14px;
   --radius-sm: 10px;
 }
+html[data-theme="liquid-tinted"] {
+  --bg: #070a14;
+  --bg-grad: radial-gradient(ellipse 72% 54% at 10% 6%, rgba(56,189,248,0.20), transparent 58%),
+             radial-gradient(ellipse 68% 52% at 88% 10%, rgba(168,85,247,0.18), transparent 58%),
+             radial-gradient(ellipse 64% 48% at 72% 88%, rgba(250,204,21,0.10), transparent 58%),
+             radial-gradient(ellipse 58% 46% at 18% 84%, rgba(52,211,153,0.12), transparent 56%), #070a14;
+  --surface: rgba(16, 20, 34, 0.80);
+  --surface-2: rgba(22, 28, 46, 0.88);
+  --surface-hover: rgba(255, 255, 255, 0.10);
+  --topbar-bg: rgba(12, 16, 28, 0.84);
+  --modal-bg: rgba(14, 18, 32, 0.92);
+  --line: rgba(255, 255, 255, 0.16);
+  --line-strong: rgba(255, 255, 255, 0.28);
+  --text: #ffffff;
+  --muted: #cdd7ea;
+  --faint: #9aa8c4;
+  --blue: #38bdf8;
+  --blue-soft: rgba(56, 189, 248, 0.20);
+  --blue-text: #7dd3fc;
+  --glass-blur: blur(34px) saturate(190%);
+  --glass-edge: inset 0 1px 0 rgba(255, 255, 255, 0.24), inset 0 -1px 0 rgba(255, 255, 255, 0.05), inset 0 0 0 0.5px rgba(255, 255, 255, 0.14);
+  --shadow-lg: 0 28px 72px rgba(0, 0, 0, 0.60);
+  --up: #34d399;
+  --down: #fb7185;
+}
 html[data-theme="liquid"] {
   --bg: #070a14;
   --bg-grad: radial-gradient(ellipse 72% 54% at 10% 6%, rgba(56,189,248,0.28), transparent 58%),
              radial-gradient(ellipse 68% 52% at 88% 10%, rgba(168,85,247,0.26), transparent 58%),
              radial-gradient(ellipse 64% 48% at 72% 88%, rgba(250,204,21,0.14), transparent 58%),
              radial-gradient(ellipse 58% 46% at 18% 84%, rgba(52,211,153,0.16), transparent 56%), #070a14;
-  --surface: rgba(20, 26, 42, 0.44);
-  --surface-2: rgba(28, 36, 56, 0.56);
+  --surface: rgba(20, 26, 42, 0.34);
+  --surface-2: rgba(28, 36, 56, 0.44);
   --surface-hover: rgba(255, 255, 255, 0.11);
-  --topbar-bg: rgba(14, 18, 30, 0.44);
+  --topbar-bg: rgba(14, 18, 30, 0.34);
   --modal-bg: rgba(16, 22, 36, 0.72);
   --line: rgba(255, 255, 255, 0.14);
   --line-strong: rgba(255, 255, 255, 0.26);
